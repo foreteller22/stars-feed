@@ -1,0 +1,2 @@
+# stars-feed
+Sledovanie stars
