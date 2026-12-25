@@ -19,7 +19,7 @@ jobs:
     runs-on: ubuntu-latest
     environment:
       name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}feed.xml
+      url: ${{ steps.deploy.outputs.page_url }}rss.xml
     steps:
       - uses: actions/checkout@v7
       - run: python3 merge.py
