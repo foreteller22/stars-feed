@@ -1,11 +1,12 @@
-"""Zlúči releases.atom všetkých repozitárov s hviezdičkou do site/feed.xml."""
-import json, os, urllib.request
+"""Zlúči releases.atom všetkých repozitárov s hviezdičkou do site/rss.xml."""
+import html, json, os, re, urllib.request
 import xml.etree.ElementTree as ET
-from datetime import datetime, timezone
+from datetime import datetime
+from email.utils import format_datetime
 
 USER = os.environ["GH_USER"]
 TOKEN = os.environ.get("GH_TOKEN")
-LIMIT = 100  # počet položiek v zlúčenom kanáli
+LIMIT = 40  # počet položiek v zlúčenom kanáli
 NS = "http://www.w3.org/2005/Atom"
 ET.register_namespace("", NS)
 
@@ -44,12 +45,27 @@ if not repos or failed > len(repos) / 2:
 
 entries.sort(key=lambda e: e.findtext(f"{{{NS}}}updated", ""), reverse=True)
 
-feed = ET.Element(f"{{{NS}}}feed")
-ET.SubElement(feed, f"{{{NS}}}title").text = "GitHub releases"
-ET.SubElement(feed, f"{{{NS}}}id").text = f"urn:stars-feed:{USER}"
-ET.SubElement(feed, f"{{{NS}}}updated").text = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-feed.extend(entries[:LIMIT])
+def text(e, tag):
+    return e.findtext(f"{{{NS}}}{tag}", "")
+
+def rfc822(value):
+    return format_datetime(datetime.fromisoformat(value.replace("Z", "+00:00")))
+
+feed = ET.Element("rss", version="2.0")
+channel = ET.SubElement(feed, "channel")
+ET.SubElement(channel, "title").text = "GitHub releases"
+ET.SubElement(channel, "link").text = f"https://github.com/{USER}?tab=stars"
+ET.SubElement(channel, "description").text = "Nové verzie repozitárov s hviezdičkou"
+for e in entries[:LIMIT]:
+    url = e.find(f"{{{NS}}}link").get("href")
+    plain = " ".join(html.unescape(re.sub(r"<[^>]+>", " ", text(e, "content"))).split())
+    item = ET.SubElement(channel, "item")
+    ET.SubElement(item, "title").text = text(e, "title")
+    ET.SubElement(item, "link").text = url
+    ET.SubElement(item, "guid").text = url
+    ET.SubElement(item, "pubDate").text = rfc822(text(e, "updated"))
+    ET.SubElement(item, "description").text = plain[:300]
 
 os.makedirs("site", exist_ok=True)
-ET.ElementTree(feed).write("site/feed.xml", encoding="utf-8", xml_declaration=True)
+ET.ElementTree(feed).write("site/rss.xml", encoding="utf-8", xml_declaration=True)
 print(f"{len(repos)} repozitárov, {len(entries[:LIMIT])} položiek, {failed} chýb")
